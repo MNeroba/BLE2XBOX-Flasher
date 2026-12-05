@@ -1,3 +1,49 @@
 # BLE2Xbox Flasher
 
-Local USB firmware installer for BLE2Xbox. No firmware is hosted here.
+Standalone browser-based USB installer for the BLE2Xbox Pro board (Waveshare ESP32-S3-LCD-1.47, 16 MB flash).
+
+**No firmware is hosted here.** Pick your own local BIN or ZIP. The private firmware repository is not accessed, and files, credentials and flash backups are never uploaded.
+
+## Use
+
+1. Open the published Pages site (after the owner enables Pages), using desktop Chrome or Edge.
+2. Select a local application BIN, merged BIN or ZIP. The tool detects ESP32-S3 application headers, project/Pro version, image checksums, merged images and standard split bundles. If the ZIP has SHA256SUMS, matching entries are checked. Choose an image if several are present.
+3. Choose Update (app-only) or Install (full image). The latter requires a merged BIN or a complete bundle with bootloader, partition table, initial OTA data and application.
+4. Connect USB; if required, hold BOOT, tap RESET and release BOOT. Close other serial tools. Download a full flash backup before updating or reinstalling.
+5. Inspect the installed device and review the plan. For updates, confirm the running offset using the bootloader log ("Loaded app from partition at offset"). The tool reads the actual partition table and OTA metadata, refuses ambiguous/pending states, validates the selected existing app and requires that your confirmed running offset matches the metadata-selected slot.
+6. Confirm and flash. The flasher verifies read-back bytes and requests reboot. Check LCD, controller and Xbox connection after reboot.
+
+## Supported layout
+
+| Partition | Address | Size |
+| --- | --- | --- |
+| NVS | 0x9000 | 24 KiB |
+| PHY | 0xF000 | 4 KiB |
+| OTA metadata | 0x10000 | 8 KiB |
+| ota_0 | 0x20000 | 4 MiB |
+| ota_1 | 0x420000 | 4 MiB |
+
+Update writes only the selected app slot; it never erases all flash. Merged installation overwrites intervening sectors including NVS. A split bundle writes only its four known regions, but changes boot metadata and is not an update. This tool is for unencrypted, non-Secure-Boot devices and compatible firmware schemas; it cannot guarantee recovery if power is interrupted. Never flash an arbitrary image or restore a backup from another board. A backup contains sensitive secrets. A first installation or update is not proof of working firmware until the physical device boots.
+
+## Development
+
+Node.js 22:
+
+~~~sh
+npm install --ignore-scripts
+npm test
+npm run build
+npm start
+~~~
+
+Open http://127.0.0.1:8080. esptool-js and fflate are bundled into same-origin static assets (no runtime CDN). No backend or API token is needed.
+
+## GitHub Pages
+
+In Settings → Pages → Build and deployment → Source select GitHub Actions. The workflow tests and builds on main before deploying. Private repositories need a GitHub plan that supports Pages; the Pages site may be public. The owner must enable Pages in repository settings; the workflow cannot change repository visibility. Expected URL: https://mneroba.github.io/BLE2XBOX-Flasher/ .
+
+## Validation
+
+Experimental 0.1.0. Host tests use synthetic ESP images, partition and OTA metadata and ZIP fixtures. Real USB connection, flash and reboot on Waveshare require physical validation. Do not use on a production device before that validation.
+
+Dependencies: [esptool-js](https://github.com/espressif/esptool-js) (Apache-2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), esbuild (MIT).
