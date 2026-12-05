@@ -3,22 +3,24 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>BLE2Xbox · USB Flasher</title><link rel="stylesheet" href="./style.css"></head>
 <body><main>
-<header><div class="brand">BLE<span>2Xbox</span></div><div class="tag">USB FLASHER <small>0.1.0 · experimental</small></div></header>
+<header><div class="brand">BLE<span>2Xbox</span></div><div class="tag">USB FLASHER <small>0.2.0 · experimental</small></div></header>
 <section class="hero"><p class="eyebrow">LOCAL FIRMWARE TOOL</p><h1>Flash your bridge.</h1><p>Waveshare ESP32-S3-LCD-1.47 · Pro · 16 MB flash</p><div class="privacy"><span class="dot"></span> Local files · USB only · No firmware uploads</div></section>
 <div class="steps">
-<section class="panel"><div class="step">01 <span>Firmware</span></div><h2>Select a local file</h2><p>Choose an application BIN, a merged BIN or a complete ZIP package. Firmware images are discovered and inspected automatically.</p>
-<label class="file">Browse BIN or ZIP<input id="file" type="file" accept=".bin,.zip,application/zip,application/octet-stream"></label>
-<label>Detected image<select id="image" disabled></select></label><p class="info" id="fileInfo">No firmware selected</p>
-<label>Operation<select id="mode"><option value="update">Update · preserve settings</option><option value="install">Install · full firmware</option></select></label><p id="hint" class="info"></p></section>
-<section class="panel"><div class="step">02 <span>Device</span></div><h2>Connect over USB</h2><p>Use Chrome or Edge on a desktop. Close other serial tools before connecting.</p><div class="device" id="device">Not connected</div>
+<section class="panel"><div class="step">01 <span>Device</span></div><h2>Connect &amp; identify</h2><p>Use Chrome or Edge on a desktop. Close other serial tools before connecting. Firmware information is read automatically.</p><div class="device" id="device">Not connected</div>
 <label class="check"><input id="manual" type="checkbox"> Already in download mode (no automatic reset)</label>
-<div class="buttons"><button id="connect" class="primary">Connect device</button><button id="disconnect" disabled>Disconnect / reboot</button></div>
+<div class="buttons"><button id="connect" class="primary">Connect device</button><button id="disconnect" disabled>Disconnect / reboot</button><button id="refreshDevice" disabled>Refresh info</button></div>
+<div role="status" aria-live="polite" id="deviceStatus" class="device-status">Connect your device to begin.</div>
+<div id="deviceInfo" hidden><dl class="facts"><dt>Installed firmware</dt><dd id="installedInfo">—</dd><dt>ESP-IDF</dt><dd id="idfInfo">—</dd><dt>Partition layout</dt><dd id="layoutInfo">—</dd><dt>Boot-selected app</dt><dd id="bootInfo">—</dd></dl><div id="slotInfo" class="slots"></div><p id="deviceWarning" class="warning" hidden></p><p class="info">Header identification only; the boot-selected slot may differ from a fallback running slot.</p></div>
 <details><summary>Cannot connect?</summary><p>Hold BOOT, press and release RESET, then release BOOT. Reconnect in the browser; select the USB serial port. Use the no-reset option if necessary.</p></details>
 <button id="backup" disabled>Download full flash backup</button><p class="info">Backups contain private credentials. Keep them offline.</p></section>
-<section class="panel wide"><div class="step">03 <span>Write &amp; verify</span></div><h2>Review before flashing</h2><button id="inspect" disabled>Inspect device &amp; prepare</button><pre id="plan" class="plan">Inspect device to prepare a write plan.</pre>
+<section class="panel"><div class="step">02 <span>Firmware &amp; mode</span></div><h2>Select firmware</h2><p>Choose an application BIN, a merged BIN or a complete ZIP package. Firmware images are discovered and inspected automatically.</p>
+<label class="file">Browse BIN or ZIP<input id="file" type="file" disabled accept=".bin,.zip,application/zip,application/octet-stream"></label>
+<label>Detected image<select id="image" disabled></select></label><p class="info" id="fileInfo">No firmware selected</p>
+<label>Operation<select id="mode" disabled><option value="" disabled selected>Select operation</option><option value="update">Update · preserve settings</option><option value="install">Install · full firmware</option></select></label><p id="hint" class="info"></p></section>
+<section class="panel"><div class="step">03 <span>Installation</span></div><h2>Prepare, flash &amp; verify</h2><button id="inspect" disabled>Prepare installation</button><pre id="plan" class="plan">Prepare installation to see the write plan.</pre>
 <label id="slotRow" hidden>Confirm running app offset from device boot log<select id="slotConfirm"><option value="">Select verified offset</option><option value="131072">ota_0 · 0x20000</option><option value="4325376">ota_1 · 0x420000</option></select></label>
 <label class="check"><input id="confirm" type="checkbox" disabled><span id="confirmText">Review the plan first.</span></label>
-<button id="flash" class="primary" disabled>Flash firmware</button><progress id="progress" max="100" value="0"></progress><p id="progressText" class="info">Idle</p><div role="status" aria-live="polite" id="status">Choose firmware and connect your device.</div></section>
+<button id="flash" class="primary" disabled>Flash firmware</button><progress id="progress" max="100" value="0"></progress><p id="progressText" class="info">Idle</p><div role="status" aria-live="polite" id="status">Connect your device to begin.</div></section>
 </div><details class="panel console"><summary>USB activity log</summary><pre id="log" aria-label="USB activity log"></pre></details>
 <footer>BLE2Xbox Flasher · No backend · ESP32-S3 only · <a href="https://github.com/MNeroba/BLE2XBOX-Flasher">Source &amp; instructions</a></footer>
 </main><script type="module" src="./app.js"></script></body></html>

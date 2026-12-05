@@ -6,11 +6,11 @@ Standalone browser-based USB installer for the BLE2Xbox Pro board (Waveshare ESP
 
 ## Use
 
-1. Open the published Pages site (after the owner enables Pages), using desktop Chrome or Edge.
-2. Select a local application BIN, merged BIN or ZIP. The tool detects ESP32-S3 application headers, project/Pro version, image checksums, merged images and standard split bundles. If the ZIP has SHA256SUMS, matching entries are checked. Choose an image if several are present.
-3. Choose Update (app-only) or Install (full image). The latter requires a merged BIN or a complete bundle with bootloader, partition table, initial OTA data and application.
-4. Connect USB; if required, hold BOOT, tap RESET and release BOOT. Close other serial tools. Download a full flash backup before updating or reinstalling.
-5. Inspect the installed device and review the plan. For updates, confirm the running offset using the bootloader log ("Loaded app from partition at offset"). The tool reads the actual partition table and OTA metadata, checks the canonical layout and partition-table MD5 if present, refuses ambiguous/pending states, validates the selected existing app and requires that your confirmed running offset matches the metadata-selected slot.
+1. Open https://mneroba.github.io/BLE2XBOX-Flasher/ in desktop Chrome or Edge.
+2. Connect USB; if required, hold BOOT, tap RESET and release BOOT. Close other serial tools. Select the USB JTAG / serial debug port. The tool automatically reads chip and flash information, the partition table, OTA metadata and both application headers without selecting a firmware file or writing flash. Header identification is not full image verification.
+3. Select a local application BIN, merged BIN or ZIP. The tool detects ESP32-S3 application headers, project/Pro version, image checksums, merged images and standard split bundles. If the ZIP has SHA256SUMS, matching entries are checked. Choose an image if several are present.
+4. Review the recommended mode: Update for a recognized compatible boot-selected Pro application, Install for a blank partition table. An unknown layout, app or OTA state never automatically authorizes an update. Full installation requires an explicit complete image.
+5. Download a full flash backup before updating or reinstalling. Prepare installation, review the plan and, for updates, confirm the running offset using the bootloader log ("Loaded app from partition at offset"). The tool rechecks the partition table and OTA metadata, verifies the full installed image and requires the confirmed running offset to match the boot-selected slot.
 6. Confirm and flash. The flasher verifies read-back bytes and requests reboot. Check LCD, controller and Xbox connection after reboot.
 
 ## Supported layout
@@ -44,6 +44,6 @@ In Settings → Pages → Build and deployment → Source select GitHub Actions.
 
 ## Validation
 
-Experimental 0.1.0. Host tests use synthetic ESP images, partition and OTA metadata and ZIP fixtures. Real USB connection, flash and reboot on Waveshare require physical validation. Do not use on a production device before that validation.
+Experimental 0.2.0. Host tests use synthetic ESP images, partition and OTA metadata and ZIP fixtures. Real USB connection, flash and reboot on Waveshare require physical validation. Do not use on a production device before that validation.
 
 Dependencies: [esptool-js](https://github.com/espressif/esptool-js) (Apache-2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), esbuild (MIT).
