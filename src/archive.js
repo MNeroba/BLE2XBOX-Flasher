@@ -10,8 +10,10 @@ export async function loadFirmware(file){
     return [await recognize(raw,file.name)];
   }
   let total=0,count=0;
+  const seen=new Set();
   const entries=unzipSync(raw,{filter:f=>{
     need(++count<=256,"Too many ZIP entries");
+    need(!seen.has(f.name),"Duplicate ZIP entry: "+f.name);seen.add(f.name);
     need(!f.name.includes("\\")&&!f.name.startsWith("/")&&!f.name.split("/").includes(".."),"Unsafe ZIP path");
     if(!/\.(bin|txt)$/i.test(f.name)&&!/(^|\/)SHA256SUMS$/.test(f.name))return false;
     total+=f.originalSize;

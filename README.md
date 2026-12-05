@@ -10,7 +10,7 @@ Standalone browser-based USB installer for the BLE2Xbox Pro board (Waveshare ESP
 2. Select a local application BIN, merged BIN or ZIP. The tool detects ESP32-S3 application headers, project/Pro version, image checksums, merged images and standard split bundles. If the ZIP has SHA256SUMS, matching entries are checked. Choose an image if several are present.
 3. Choose Update (app-only) or Install (full image). The latter requires a merged BIN or a complete bundle with bootloader, partition table, initial OTA data and application.
 4. Connect USB; if required, hold BOOT, tap RESET and release BOOT. Close other serial tools. Download a full flash backup before updating or reinstalling.
-5. Inspect the installed device and review the plan. For updates, confirm the running offset using the bootloader log ("Loaded app from partition at offset"). The tool reads the actual partition table and OTA metadata, refuses ambiguous/pending states, validates the selected existing app and requires that your confirmed running offset matches the metadata-selected slot.
+5. Inspect the installed device and review the plan. For updates, confirm the running offset using the bootloader log ("Loaded app from partition at offset"). The tool reads the actual partition table and OTA metadata, checks the canonical layout and partition-table MD5 if present, refuses ambiguous/pending states, validates the selected existing app and requires that your confirmed running offset matches the metadata-selected slot.
 6. Confirm and flash. The flasher verifies read-back bytes and requests reboot. Check LCD, controller and Xbox connection after reboot.
 
 ## Supported layout
