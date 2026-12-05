@@ -1,5 +1,6 @@
 import {ESPLoader,Transport} from "esptool-js";
 import {loadFirmware} from "./archive.js";
+import {bindFirmwareDrop,singleFirmware} from "./drop.js";
 import {inspectDevice,recommendMode} from "./device.js";
 import {need,equal,checkTable,bootSlot,securityOK,updatePlan,checkedImage,FLASH,TABLE,META,SLOT,OTA} from "./policy.js";
 const $=id=>document.getElementById(id);
@@ -28,12 +29,12 @@ function drawDeviceInfo(info){
 }
 function applyRecommendation(){const recommendation=device?.info?recommendMode(device.info):null;$("mode").value=recommendation||"";invalidate();}
 const mode=()=>$("mode").value;
-const selected=()=>firmware[Number($("image").value)];
+const selected=()=>$("image").value===""?undefined:firmware[Number($("image").value)];
 function render(){
   const item=selected(),install=mode()==="install",info=device?.info,ready=!!info;
   const canUpdate=ready&&recommendMode(info)==="update";
   const valid=!!item&&ready&&(install?item.kind!=="app":mode()==="update"&&canUpdate);
-  $("file").disabled=busy||!ready;$("image").disabled=busy||!ready||!firmware.length;
+  $("file").disabled=busy;$("browseFirmware").disabled=busy;$("dropZone").setAttribute("aria-disabled",String(busy));$("image").disabled=busy||!firmware.length;
   $("mode").disabled=busy||!ready||!firmware.length;$("manual").disabled=busy||!!device;
   $("mode").querySelector('[value="update"]').disabled=!canUpdate;
   $("mode").querySelector('[value="install"]').disabled=!!item&&item.kind==="app";
@@ -62,17 +63,46 @@ async function close(reset=false){
   try{if(reset)await d.loader.after("hard_reset");}
   finally{await d.transport.disconnect().catch(e=>log("Disconnect: "+e.message));}
 }
-$("file").addEventListener("change",()=>run(async()=>{
-  invalidate();firmware=[];$("image").replaceChildren();render();
-  const file=$("file").files[0];if(!file)return;
-  status("Inspecting local firmware…");
-  firmware=await loadFirmware(file);
-  for(const [i,x] of firmware.entries()){
-    const o=document.createElement("option");o.value=String(i);o.textContent=x.name+" — "+x.kind;$("image").append(o);
-  }
-  $("image").value="0";applyRecommendation();
-  status(firmware.length+" compatible image(s) found. Choose operation.");render();
-}));
+function fileStatus(message,error=false){
+  $("fileStatus").textContent=message;
+  $("fileStatus").dataset.error=String(error);
+}
+function pickFirmware(file){
+  return run(async()=>{
+    invalidate();firmware=[];$("image").replaceChildren();render();
+    $("dropFileName").textContent=file.name;
+    fileStatus("Inspecting firmware…");
+    try{
+      firmware=await loadFirmware(file);
+      for(const [i,x] of firmware.entries()){
+        const o=document.createElement("option");o.value=String(i);o.textContent=x.name+" — "+x.kind;$("image").append(o);
+      }
+      $("image").value="0";applyRecommendation();
+      fileStatus(firmware.length+" compatible image(s) found.");
+      status(device?.info?"Firmware ready. Review the operation.":"Firmware ready. Connect and inspect your device.");
+      render();
+    }catch(e){fileStatus(e.message||String(e),true);throw e;}
+  });
+}
+$("browseFirmware").addEventListener("click",()=>$("file").click());
+$("dropZone").addEventListener("click",e=>{
+  if(e.target.closest("button,input"))return;
+  if(!busy)$("file").click();
+});
+$("file").addEventListener("change",()=>{
+  const files=Array.from($("file").files||[]);
+  $("file").value="";
+  if(!files.length||busy)return;
+  try{pickFirmware(singleFirmware(files));}
+  catch(e){fileStatus(e.message,true);}
+});
+const clearDrag=bindFirmwareDrop(window,{
+  isBusy:()=>busy,
+  onHighlight:active=>{document.body.classList.toggle("file-drag",active);},
+  onFile:file=>{pickFirmware(file);$("dropZone").scrollIntoView({block:"center",behavior:"smooth"});},
+  onError:message=>{fileStatus(message,true);$("dropZone").scrollIntoView({block:"center",behavior:"smooth"});}
+});
+window.addEventListener("blur",clearDrag);
 $("image").addEventListener("change",invalidate);$("mode").addEventListener("change",invalidate);
 $("confirm").addEventListener("change",render);$("slotConfirm").addEventListener("change",render);
 async function scan(){
@@ -84,7 +114,7 @@ async function scan(){
     need(device===d,"USB connection lost");
     d.info=info;drawDeviceInfo(info);applyRecommendation();
     deviceStatus(info.warning?"Connected · inspection warning: "+info.warning:"Connected · device inspected",!!info.warning);
-    status("Device inspected. Choose firmware and review the recommended operation.");
+    status(firmware.length?"Device inspected. Review the selected firmware and recommended operation.":"Device inspected. Choose firmware and review the recommended operation.");
   }catch(e){if(device===d){d.info=null;drawDeviceInfo(null);}throw e;}
 }
 $("refreshDevice").addEventListener("click",()=>run(scan,"device"));
