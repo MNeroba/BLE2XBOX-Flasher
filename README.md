@@ -13,6 +13,8 @@ Standalone browser-based USB installer for the BLE2Xbox Pro board (Waveshare ESP
 5. Download a full flash backup before updating or reinstalling. Prepare installation, review the plan and, for updates, confirm the running offset using the bootloader log ("Loaded app from partition at offset"). The tool rechecks the partition table and OTA metadata, verifies the full installed image and requires the confirmed running offset to match the boot-selected slot.
 6. Confirm and flash. The flasher verifies read-back bytes and requests reboot. Check LCD, controller and Xbox connection after reboot.
 
+The wizard keeps one stage open at a time. Device inspection advances to firmware selection; Continue advances to installation. Completed stages show OK and can be revisited before a write. Navigation is locked during USB operations. A verified write retains the completion summary until a new session is started. The animation respects reduced-motion preferences.
+
 ## Supported layout
 
 | Partition | Address | Size |
@@ -44,6 +46,6 @@ In Settings → Pages → Build and deployment → Source select GitHub Actions.
 
 ## Validation
 
-Experimental 0.2.1. Host tests use synthetic ESP images, partition and OTA metadata and ZIP fixtures. Real USB connection, flash and reboot on Waveshare require physical validation. Do not use on a production device before that validation.
+Experimental 0.2.2. Host tests use synthetic ESP images, partition and OTA metadata and ZIP fixtures. Real USB connection, flash and reboot on Waveshare require physical validation. Do not use on a production device before that validation.
 
 Dependencies: [esptool-js](https://github.com/espressif/esptool-js) (Apache-2.0), [fflate](https://github.com/101arrowz/fflate) (MIT), esbuild (MIT).

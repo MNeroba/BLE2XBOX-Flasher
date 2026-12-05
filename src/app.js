@@ -2,9 +2,11 @@ import {ESPLoader,Transport} from "esptool-js";
 import {loadFirmware} from "./archive.js";
 import {bindFirmwareDrop,singleFirmware} from "./drop.js";
 import {inspectDevice,recommendMode} from "./device.js";
+import {stepStates} from "./steps.js";
 import {need,equal,checkTable,bootSlot,securityOK,updatePlan,checkedImage,FLASH,TABLE,META,SLOT,OTA} from "./policy.js";
 const $=id=>document.getElementById(id);
 let firmware=[],device=null,busy=false,plan=null;
+let activeStep=1,verified=false,failedStep=0,finishedSummary="",finishedDevice="",finishedFirmware="";
 const fmt=n=>"0x"+n.toString(16).toUpperCase();
 const log=(s,newline=true)=>{const el=$("log");el.textContent=(el.textContent+String(s)+(newline?"\n":"")).slice(-40000);el.scrollTop=el.scrollHeight;};
 const status=(s,error=false)=>{$("status").textContent=s;$("status").dataset.error=String(error);};
@@ -30,6 +32,33 @@ function drawDeviceInfo(info){
 function applyRecommendation(){const recommendation=device?.info?recommendMode(device.info):null;$("mode").value=recommendation||"";invalidate();}
 const mode=()=>$("mode").value;
 const selected=()=>$("image").value===""?undefined:firmware[Number($("image").value)];
+function renderSteps(ready,valid,item){
+  const s=stepStates({deviceReady:ready,firmwareReady:valid,busy,active:activeStep,verified,failed:failedStep});
+  activeStep=s.open;
+  const summary=[
+    verified?finishedDevice:ready?$("device").textContent+" · "+$("installedInfo").textContent:"Connect your ESP32-S3",
+    verified?finishedFirmware:item?item.app.version+(mode()?" · "+(mode()==="update"?"Update":"Install"):""):"Choose a local BIN or ZIP",
+    verified?finishedSummary:plan?"Write plan prepared":"Prepare, flash and verify"
+  ];
+  for(let i=1;i<=3;i++){
+    const section=$("step"+i),button=$("stepToggle"+i),body=$("stepBody"+i);
+    const open=s.open===i,state=s.states[i-1];
+    section.dataset.open=String(open);section.dataset.state=state;
+    button.setAttribute("aria-expanded",String(open));button.disabled=busy||!s.unlocked[i-1]||(verified&&i!==3);
+    body.inert=!open;body.setAttribute("aria-hidden",String(!open));
+    $("stepSummary"+i).textContent=summary[i-1];
+    $("stepBadge"+i).textContent=state==="ok"?"OK":state==="error"?"ERROR":state==="busy"?"WORKING":state==="active"?"ACTIVE":"PENDING";
+  }
+}
+function goStep(n){
+  activeStep=n;render();
+}
+function resetResult(){
+  verified=false;failedStep=0;finishedSummary="";finishedDevice="";finishedFirmware="";
+}
+for(let n=1;n<=3;n++)$("stepToggle"+n).addEventListener("click",()=>{
+  if(!busy)goStep(n);
+});
 function render(){
   const item=selected(),install=mode()==="install",info=device?.info,ready=!!info;
   const canUpdate=ready&&recommendMode(info)==="update";
@@ -40,22 +69,25 @@ function render(){
   $("mode").querySelector('[value="install"]').disabled=!!item&&item.kind==="app";
   $("refreshDevice").disabled=busy||!device;
   $("connect").disabled=busy||!!device||!navigator.serial||!isSecureContext;
-  $("disconnect").disabled=busy||!device;$("inspect").disabled=busy||!device||!valid;
-  $("backup").disabled=busy||!device;$("flash").disabled=busy||!plan||!$("confirm").checked||
+  $("disconnect").disabled=busy||!device;$("inspect").disabled=busy||verified||!device||!valid;
+  $("backup").disabled=busy||!device;$("flash").disabled=busy||verified||!plan||!$("confirm").checked||
     (!install&&$("slotConfirm").value!==String(plan?.[0]?.address));
   $("confirm").disabled=busy||!plan;$("slotConfirm").disabled=busy||!plan;
   $("slotRow").hidden=install||!plan;
   $("fileInfo").textContent=item?item.app.project+" · "+item.app.version+" · "+
     (item.app.size/1048576).toFixed(2)+" MiB app · "+item.kind+
     (item.verified?" · ZIP SHA-256 matched":" · no archive checksum claim"):"No firmware selected";
+  renderSteps(ready,valid,item);
+  $("nextFirmware").disabled=busy||!valid||verified;
+  $("newSession").hidden=!verified;$("newSession").disabled=busy;
   $("hint").textContent=!ready?"Connect and inspect your device first.":install?
     "First installation or deliberate recovery. A merged image overwrites settings. Back up first.":
     canUpdate?"Only the verified boot-selected app slot is written. NVS, bootloader, partition table and OTA metadata stay untouched.":"Safe update unavailable. For recovery choose a complete installer explicitly.";
 }
 function invalidate(){plan=null;$("confirm").checked=false;$("slotConfirm").value="";$("plan").textContent="Inspect device to prepare a write plan.";render();}
 async function run(fn,scope="install"){
-  if(busy)return;busy=true;render();
-  try{await fn();}catch(e){(scope==="device"?deviceStatus:status)(e.message||String(e),true);log("ERROR: "+(e.message||e));invalidate();}
+  if(busy)return;busy=true;failedStep=0;render();
+  try{await fn();}catch(e){failedStep=scope==="device"?1:activeStep;(scope==="device"?deviceStatus:status)(e.message||String(e),true);log("ERROR: "+(e.message||e));invalidate();}
   finally{busy=false;render();}
 }
 async function close(reset=false){
@@ -68,6 +100,8 @@ function fileStatus(message,error=false){
   $("fileStatus").dataset.error=String(error);
 }
 function pickFirmware(file){
+  if(busy)return;
+  resetResult();activeStep=device?.info?2:1;
   return run(async()=>{
     invalidate();firmware=[];$("image").replaceChildren();render();
     $("dropFileName").textContent=file.name;
@@ -99,27 +133,29 @@ $("file").addEventListener("change",()=>{
 const clearDrag=bindFirmwareDrop(window,{
   isBusy:()=>busy,
   onHighlight:active=>{document.body.classList.toggle("file-drag",active);},
-  onFile:file=>{pickFirmware(file);$("dropZone").scrollIntoView({block:"center",behavior:"smooth"});},
-  onError:message=>{fileStatus(message,true);$("dropZone").scrollIntoView({block:"center",behavior:"smooth"});}
+  onFile:file=>{pickFirmware(file);$("step"+(device?.info?2:1)).scrollIntoView({block:"nearest",behavior:"smooth"});},
+  onError:message=>{fileStatus(message,true);if(device?.info)goStep(2);else deviceStatus(message,true);}
 });
 window.addEventListener("blur",clearDrag);
-$("image").addEventListener("change",invalidate);$("mode").addEventListener("change",invalidate);
+for(const id of ["image","mode"])$(id).addEventListener("change",()=>{resetResult();activeStep=2;invalidate();});
+$("nextFirmware").addEventListener("click",()=>goStep(3));
+$("newSession").addEventListener("click",()=>{resetResult();activeStep=1;invalidate();});
 $("confirm").addEventListener("change",render);$("slotConfirm").addEventListener("change",render);
 async function scan(){
   const d=device;need(d,"Connect device first");
-  d.info=null;drawDeviceInfo(null);invalidate();
+  resetResult();activeStep=1;d.info=null;drawDeviceInfo(null);invalidate();
   deviceStatus("Connected · reading partition table and application headers…");
   try{
     const info=await inspectDevice((address,size)=>d.loader.readFlash(address,size));
     need(device===d,"USB connection lost");
-    d.info=info;drawDeviceInfo(info);applyRecommendation();
+    d.info=info;drawDeviceInfo(info);applyRecommendation();activeStep=2;
     deviceStatus(info.warning?"Connected · inspection warning: "+info.warning:"Connected · device inspected",!!info.warning);
     status(firmware.length?"Device inspected. Review the selected firmware and recommended operation.":"Device inspected. Choose firmware and review the recommended operation.");
   }catch(e){if(device===d){d.info=null;drawDeviceInfo(null);}throw e;}
 }
 $("refreshDevice").addEventListener("click",()=>run(scan,"device"));
 $("connect").addEventListener("click",()=>run(async()=>{
-  deviceStatus("Select the board's USB serial port…");
+  resetResult();activeStep=1;render();deviceStatus("Select the board's USB serial port…");
   const port=await navigator.serial.requestPort();
   deviceStatus("Opening USB serial port · entering bootloader…");
   const transport=new Transport(port,false);
@@ -136,9 +172,9 @@ $("connect").addEventListener("click",()=>run(async()=>{
   }catch(e){await transport.disconnect().catch(()=>{});$("device").textContent="Not connected";throw e;}
   await scan();
 },"device"));
-$("disconnect").addEventListener("click",()=>run(async()=>{try{await close(true);deviceStatus("Disconnected.");}finally{$("device").textContent="Not connected";}},"device"));
+$("disconnect").addEventListener("click",()=>run(async()=>{try{resetResult();activeStep=1;await close(true);deviceStatus("Disconnected.");}finally{$("device").textContent="Not connected";}},"device"));
 navigator.serial?.addEventListener("disconnect",e=>{
-  if(device&&(e.target===device.port||e.port===device.port)){device=null;drawDeviceInfo(null);invalidate();$("device").textContent="Disconnected";deviceStatus("USB device disconnected.",true);status("USB device disconnected.",true);}
+  if(device&&(e.target===device.port||e.port===device.port)){device=null;resetResult();activeStep=1;drawDeviceInfo(null);invalidate();$("device").textContent="Disconnected";deviceStatus("USB device disconnected.",true);status("USB device disconnected.",true);}
 });
 async function readRange(loader,address,size,label){
   const out=new Uint8Array(size);
@@ -209,6 +245,9 @@ $("flash").addEventListener("click",()=>run(async()=>{
     }
   }
   progress(100,"Write and read-back verified");
+  finishedDevice=$("device").textContent;
+  finishedFirmware=selected()?.app.version+" · "+(operation==="update"?"Update":"Install");
+  finishedSummary="Flash written and read-back verified";verified=true;activeStep=3;
   status("Flash verified. Resetting device…");
   try{await close(true);status("Flash verified. Reboot requested; check LCD and controller connection.");}
   catch(e){status("Flash verified; automatic reset failed. Press RESET manually. "+e.message,true);}
